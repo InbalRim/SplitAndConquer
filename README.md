@@ -21,7 +21,7 @@ The proposed framework is designed to handle manipulations affecting only **indi
 Our method achieves **state-of-the-art performance** on the **PartialSpoof** and **Half-Truth (HAD)** benchmarks.
 
 | Dataset | Resolution | EER ↓ | F1 ↑ |
-|---|---:|---|---:|---:|
+|---|---:|---:|---:|
 | **PartialSpoof** | **20 ms** | **6.55%** | **94.58%** |
 | **PartialSpoof** | **Utterance-level** | **0.58%** | — |
 | **Half-Truth (HAD)** | **20 ms** | **0.01%** | **99.99%** |
