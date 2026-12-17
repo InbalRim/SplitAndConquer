@@ -1,59 +1,44 @@
-# Split and Conquer Partial Deepfake Speech
+# Split and Conquer: Partial Deepfake Speech
 
-**Split and Conquer Partial Deepfake Speech** introduces a framework for detecting and localizing **partial deepfake speech**, where only a portion of an otherwise genuine utterance is manipulated. The proposed approach **decomposes speech into acoustically consistent segments and performs segment-level deepfake detection**, enabling accurate identification of manipulated regions while simultaneously determining their temporal boundaries.
+Checkpoints for **Split and Conquer Partial Deepfake Speech**, Inbal Rimon (Ben-Gurion University of the Negev), Oren Gal (University of Haifa), and Haim Permuter (Ben-Gurion University of the Negev). Submitted to *Speech Communication*.
 
-### Flow
+A boundary detector finds authenticity transitions. A segment classifier then labels each region between those cuts. This release is the single best pair, not the full ensemble.
 
-```text
-Speech
-  ↓
-Boundary Detection
-  ↓
-Segment-level Deepfake Detection
-  ↓
-Detection + Temporal Localization
+## Paper results
+
+The fused system (9 boundary detectors and 18 classifiers) reports:
+
+| Evaluation | Result |
+|---|---|
+| PartialSpoof, 20 ms frame EER | **6.55%** (precision 95.75, recall 93.44, F1 94.58) |
+| PartialSpoof, 40 ms to 640 ms and utterance | Lowest EER of the compared systems; utterance EER **0.58%** |
+| HAD, 20 ms frame EER | **0.01%** |
+
+Compared systems are MRM, IFBDN, and CFPRF. The two checkpoints below are the single-model pair from the paper, at **7.809%** frame EER on PartialSpoof.
+
+## Checkpoints
+
+| File | Model |
+|---|---|
+| `checkpoints/boundary.pt` | XLS-R 128 boundary detector, MaskedSpec |
+| `checkpoints/classifier.pt` | XLS-R 128 segment classifier, MaskedSpec, 4 s |
+
+Each file is about 1.2 GB (use Git LFS). A positive boundary score is a transition, one frame every 20 ms. A positive segment score is bona fide. Audio is converted to mono 16 kHz. Segments are reflection-padded or center-cropped to 4 s.
+
+```bash
+pip install -r requirements.txt
+python predict.py utterance.wav
 ```
 
-The proposed framework is designed to handle manipulations affecting only **individual words, phrases, or temporal regions**, rather than assuming that an entire recording is either bona fide or spoofed.
+Each output line is `start-end`, the segment score, and `bona fide` or `spoof`. A GPU is recommended; CPU inference also runs.
 
-## Key Results
+```python
+from model import load_boundary, load_classifier, read_wav
+from model import boundary_scores, segment_score, segments_from_boundaries
 
-Our method achieves **state-of-the-art performance** on the **PartialSpoof** and **Half-Truth (HAD)** benchmarks.
-
-| Dataset | Resolution | EER ↓ | F1 ↑ |
-|---|---:|---:|---:|
-| **PartialSpoof** | **20 ms** | **6.55%** | **94.58%** |
-| **PartialSpoof** | **Utterance-level** | **0.58%** | — |
-| **Half-Truth (HAD)** | **20 ms** | **0.01%** | **99.99%** |
-
-### PartialSpoof — Temporal Localization
-
-Our method also achieves substantial improvements in temporal forgery localization:
-
-| Metric | Result |
-|---|---:|
-| **mAP** | **71.27** |
-| **AP@0.5** | **78.51** |
-| **AP@0.75** | **72.06** |
-| **AP@0.9** | **63.93** |
-| **AP@0.95** | **56.72** |
-| **AR@1** | **28.19** |
-| **AR@5** | **76.41** |
-| **AR@10** | **85.85** |
-| **AR@20** | **87.42** |
-
-## Citation
-
-```bibtex
-@article{rimon2026split,
-  title={Split and Conquer Partial Deepfake Speech},
-  author={Rimon, Inbal and Gal, Oren and Permuter, Haim},
-  journal={arXiv preprint arXiv:2604.02913},
-  year={2026}
-}
+wave = read_wav("utterance.wav")
+frames = boundary_scores(load_boundary(), wave)
+classifier = load_classifier()
+for start, end in segments_from_boundaries(wave, frames):
+    print(start, end, segment_score(classifier, wave[start:end]))
 ```
-
-## Links
-
-[Paper on arXiv](https://arxiv.org/abs/2604.02913)
-
