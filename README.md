@@ -1,44 +1,107 @@
-# Split and Conquer: Partial Deepfake Speech
+# Split and Conquer Partial Deepfake Speech
 
-Checkpoints for **Split and Conquer Partial Deepfake Speech**, Inbal Rimon (Ben-Gurion University of the Negev), Oren Gal (University of Haifa), and Haim Permuter (Ben-Gurion University of the Negev). Submitted to *Speech Communication*.
+**A boundary-aware framework for detecting and localizing partially spoofed speech.**
 
-A boundary detector finds authenticity transitions. A segment classifier then labels each region between those cuts. This release is the single best pair, not the full ensemble.
+Split and Conquer reformulates partial deepfake speech detection as two complementary tasks:
 
-## Paper results
+1. **Boundary detection:** Identify transitions between bona fide and spoofed speech.
+2. **Segment classification:** Determine the authenticity of each segment using its acoustic context.
 
-The fused system (9 boundary detectors and 18 classifiers) reports:
+By separating localization from classification, the framework can exploit longer, authenticity-homogeneous speech regions while retaining fine-grained temporal resolution.
 
-| Evaluation | Result |
-|---|---|
-| PartialSpoof, 20 ms frame EER | **6.55%** (precision 95.75, recall 93.44, F1 94.58) |
-| PartialSpoof, 40 ms to 640 ms and utterance | Lowest EER of the compared systems; utterance EER **0.58%** |
-| HAD, 20 ms frame EER | **0.01%** |
+This repository provides the pretrained checkpoints and inference code for the best-performing single-model pair presented in the paper.
 
-Compared systems are MRM, IFBDN, and CFPRF. The two checkpoints below are the single-model pair from the paper, at **7.809%** frame EER on PartialSpoof.
+## Method overview
 
-## Checkpoints
+Given an input waveform, the framework performs three steps:
 
-| File | Model |
-|---|---|
-| `checkpoints/boundary.pt` | XLS-R 128 boundary detector, MaskedSpec |
-| `checkpoints/classifier.pt` | XLS-R 128 segment classifier, MaskedSpec, 4 s |
+```text
+Input audio
+    |
+    v
+Boundary detector
+    |
+    v
+Authenticity boundaries
+    |
+    v
+Audio segmentation
+    |
+    v
+Segment classifier
+    |
+    v
+Bona fide / spoof labels with timestamps
+```
 
-Each file is about 1.2 GB (use Git LFS). A positive boundary score is a transition, one frame every 20 ms. A positive segment score is bona fide. Audio is converted to mono 16 kHz. Segments are reflection-padded or center-cropped to 4 s.
+
+## Results
+
+### Full ensemble
+
+
+| Dataset | Evaluation resolution | EER |
+|---|---|---:|
+| PartialSpoof | 20 ms | **6.55%** |
+| PartialSpoof | Utterance | **0.58%** |
+| HAD | 20 ms | **0.01%** |
+
+On PartialSpoof, the ensemble achieves 95.75% precision, 93.44% recall, and 94.58% F1 at the 20 ms resolution.
+
+The paper also reports the lowest EER among the compared systems at resolutions from 40 ms to 640 ms and at the utterance level. Comparisons include MRM, IFBDN, and CFPRF.
+
+### Released checkpoints
+
+The checkpoints in this repository correspond to the best-performing single-model pair, which achieves **7.809% frame-level EER** on PartialSpoof.
+
+The full ensemble is not included in this release.
+
+## Pretrained checkpoints
+
+| Checkpoint | Model | Configuration |
+|---|---|---|
+| `checkpoints/boundary.pt` | Boundary detector | XLS-R 128, MaskedSpec |
+| `checkpoints/classifier.pt` | Segment classifier | XLS-R 128, MaskedSpec, 4-second input |
+
+## Quick start
+
+### 1. Install dependencies
 
 ```bash
 pip install -r requirements.txt
+```
+
+### 2. Run inference
+
+```bash
 python predict.py utterance.wav
 ```
 
-Each output line is `start-end`, the segment score, and `bona fide` or `spoof`. A GPU is recommended; CPU inference also runs.
+### 3. Interpret the output
 
-```python
-from model import load_boundary, load_classifier, read_wav
-from model import boundary_scores, segment_score, segments_from_boundaries
+The script returns one line per detected segment, containing:
 
-wave = read_wav("utterance.wav")
-frames = boundary_scores(load_boundary(), wave)
-classifier = load_classifier()
-for start, end in segments_from_boundaries(wave, frames):
-    print(start, end, segment_score(classifier, wave[start:end]))
+- Start and end timestamps.
+- Segment authenticity score.
+- Predicted label (`bona fide` or `spoof`).
+
+Higher segment scores indicate greater confidence that the segment is bona fide.
+
+
+### Inference details
+
+- **Boundary scores:** One score is produced every 20 ms. Higher scores indicate stronger evidence of an authenticity transition.
+- **Segment scores:** Higher scores indicate stronger evidence of bona fide speech.
+- **Segment length:** The classifier operates on 4-second inputs. Short segments are reflection-padded, while longer segments are center-cropped.
+
+## Citation
+
+If you use this code or the pretrained checkpoints in your research, please cite our paper:
+
+```bibtex
+@article{rimon_split_2026,
+  title   = {Split and Conquer: Partial Deepfake Speech},
+  author  = {Rimon, Inbal and Gal, Oren and Permuter, Haim},
+  year    = {2026}
+}
 ```
